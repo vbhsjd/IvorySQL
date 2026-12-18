@@ -110,6 +110,11 @@ test: select_views portals_p2 foreign_key dependency guc bitmapops combocid tsea
 test: json jsonb json_encoding jsonpath jsonpath_encoding jsonb_jsonpath sqljson sqljson_queryfuncs sqljson_jsontable
 
 # ----------
+# Creates and drops its own database, run on its own
+# ----------
+test: like_gb18030
+
+# ----------
 # Another group of parallel tests
 # with depends on create_misc
 # NB: temp.sql does reconnects which transiently uses 2 connections,

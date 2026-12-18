@@ -121,6 +121,7 @@ wchareq(const char *p1, int p1len, const char *p2, int p2len)
 /* setup to compile like_match.c for case-insensitive matches in C locale */
 #define MATCH_LOWER
 #define NextChar(p, plen) NextByte((p), (plen))
+#define CHAREQ(p1, p1len, p2, p2len) (GETCHAR(*(p1)) == GETCHAR(*(p2)))
 #define MatchText C_IMatchText
 
 #include "like_match.c"
@@ -129,6 +130,7 @@ wchareq(const char *p1, int p1len, const char *p2, int p2len)
 
 #define NextChar(p, plen) \
 	do { (p)++; (plen)--; } while ((plen) > 0 && (*(p) & 0xC0) == 0x80 )
+#define CHAREQ(p1, p1len, p2, p2len) (*(p1) == *(p2))
 #define MatchText	UTF8_MatchText
 
 #include "like_match.c"

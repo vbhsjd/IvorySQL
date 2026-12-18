@@ -346,26 +346,29 @@ MatchText(const char *t, int tlen, const char *p, int plen, pg_locale_t locale)
 					NextChar(t1, t1len);
 			}
 		}
-		else if (GETCHAR(*p) != GETCHAR(*t))
+		else if (!CHAREQ(p, plen, t, tlen))
 		{
 			/* non-wildcard pattern char fails to match text char */
 			return LIKE_FALSE;
 		}
 
 		/*
-		 * Pattern and text match, so advance.
+		 * Pattern and text match; advance by a whole character.
 		 *
-		 * It is safe to use NextByte instead of NextChar here, even for
-		 * multi-byte character sets, because we are not following immediately
-		 * after a wildcard character. If we are in the middle of a multibyte
-		 * character, we must already have matched at least one byte of the
-		 * character from both text and pattern; so we cannot get out-of-sync
-		 * on character boundaries.  And we know that no backend-legal
-		 * encoding allows ASCII characters such as '%' to appear as non-first
-		 * bytes of characters, so we won't mistakenly detect a new wildcard.
+		 * We used to advance by a single byte here on the theory that no
+		 * backend-legal encoding allows ASCII characters such as '\' to
+		 * appear as a non-first byte of a character, so the next loop
+		 * iteration's checks for '\'/'%'/'_' couldn't misfire.  That is true
+		 * for UTF8, but not for GB18030 and similarly-structured encodings,
+		 * where the second byte of a two-byte character can be any of
+		 * 0x40-0x7E, including '\' (0x5C).  Stopping mid-character there let
+		 * a character's own trailing byte be mistaken for an escape
+		 * introducer or wildcard on the next iteration.  Advancing a full
+		 * character keeps p/t aligned on character boundaries, where only a
+		 * genuine lead byte can equal one of those ASCII bytes.
 		 */
-		NextByte(t, tlen);
-		NextByte(p, plen);
+		NextChar(t, tlen);
+		NextChar(p, plen);
 	}
 
 	if (tlen > 0)

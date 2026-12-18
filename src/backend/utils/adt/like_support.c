@@ -1014,8 +1014,11 @@ like_fixed_prefix(Const *patt_const, Const **prefix_const,
 
 	match = palloc(pattlen + 1);
 	match_pos = 0;
-	for (pos = 0; pos < pattlen; pos++)
+	pos = 0;
+	while (pos < pattlen)
 	{
+		int			charlen;
+
 		/* % and _ are wildcard characters in LIKE */
 		if (patt[pos] == '%' ||
 			patt[pos] == '_')
@@ -1029,7 +1032,21 @@ like_fixed_prefix(Const *patt_const, Const **prefix_const,
 				break;
 		}
 
-		match[match_pos++] = patt[pos];
+		/*
+		 * Copy the whole character.  Only its first byte can equal '%',
+		 * '_' or '\\': GB18030 and similarly-structured multibyte
+		 * encodings allow a character's non-first byte to be any ASCII
+		 * byte, including those three, so a byte-at-a-time copy could stop
+		 * the prefix early, or treat a character's own trailing byte as an
+		 * escape, partway through a multibyte character.  (Bytea values are
+		 * not text-encoded, so always advance one byte for them.)
+		 */
+		charlen = (typeid != BYTEAOID) ?
+			pg_mblen_with_len(&patt[pos], pattlen - pos) : 1;
+		if (charlen > pattlen - pos)
+			charlen = pattlen - pos;	/* defend against a truncated character */
+		while (charlen-- > 0)
+			match[match_pos++] = patt[pos++];
 	}
 
 	match[match_pos] = '\0';
