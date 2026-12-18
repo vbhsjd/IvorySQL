@@ -3319,6 +3319,26 @@ replace_text(PG_FUNCTION_ARGS)
 }
 
 /*
+ * find_escape_char
+ *
+ * Find the next '\' in [p, p_end), looking only at character boundaries.
+ * A plain memchr() would also match a non-first byte of a multibyte
+ * character that happens to equal '\' (0x5C is a legal non-first byte in
+ * GB18030, for instance), misreading part of a character as an escape.
+ */
+static const char *
+find_escape_char(const char *p, const char *p_end)
+{
+	while (p < p_end)
+	{
+		if (*p == '\\')
+			return p;
+		p += pg_mblen_with_len(p, p_end - p);
+	}
+	return NULL;
+}
+
+/*
  * check_replace_text_has_escape
  *
  * Returns 0 if text contains no backslashes that need processing.
@@ -3335,7 +3355,7 @@ check_replace_text_has_escape(const text *replace_text)
 	while (p < p_end)
 	{
 		/* Find next escape char, if any. */
-		p = memchr(p, '\\', p_end - p);
+		p = find_escape_char(p, p_end);
 		if (p == NULL)
 			break;
 		p++;
@@ -3373,7 +3393,7 @@ appendStringInfoRegexpSubstr(StringInfo str, text *replace_text,
 		int			eo;
 
 		/* Find next escape char, if any. */
-		p = memchr(p, '\\', p_end - p);
+		p = find_escape_char(p, p_end);
 		if (p == NULL)
 			p = p_end;
 
