@@ -6127,11 +6127,24 @@ unistr(PG_FUNCTION_ARGS)
 		}
 		else
 		{
+			int			charlen;
+
 			if (pair_first)
 				goto invalid_pair;
 
-			appendStringInfoChar(&str, *instr++);
-			len--;
+			/*
+			 * Copy the whole character.  In a multibyte server encoding
+			 * such as GB18030, a non-first byte of a character can be an
+			 * ASCII '\\'; copying one byte at a time would leave that byte
+			 * to be mistaken for the start of a new escape sequence on the
+			 * next iteration.
+			 */
+			charlen = pg_mblen_with_len(instr, len);
+			if (charlen > len)
+				charlen = len;
+			appendBinaryStringInfo(&str, instr, charlen);
+			instr += charlen;
+			len -= charlen;
 		}
 	}
 
