@@ -194,9 +194,17 @@ Generic_Text_IC_like(text *str, text *pat, Oid collation)
 	 * pattern and text, but instead lowercase each character lazily.
 	 *
 	 * XXX: use casefolding instead?
+	 *
+	 * C_IMatchText() advances one byte per character (NextChar is NextByte
+	 * for it) and folds case one byte at a time, which is only correct for
+	 * a single-byte-per-character encoding: in a multibyte encoding such as
+	 * GB18030, a non-first byte of a character can itself be ASCII, so
+	 * byte-wise advance can split a character and byte-wise folding can
+	 * corrupt it.  Restrict this fast path to single-byte encodings and let
+	 * other encodings fall through to the lower()-based path below, which
+	 * already dispatches to the multibyte-aware matchers.
 	 */
-
-	if (locale->ctype_is_c)
+	if (locale->ctype_is_c && pg_database_encoding_max_length() == 1)
 	{
 		p = VARDATA_ANY(pat);
 		plen = VARSIZE_ANY_EXHDR(pat);
